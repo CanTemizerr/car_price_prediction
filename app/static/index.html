@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CarPrice — Araç Fiyat Tahmin Paneli</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand-logo">
+        <span class="logo-badge">CP</span>
+        <div>
+          <h1 data-i18n="app_title">CarPrice Değerleme Paneli</h1>
+          <p class="subtitle" data-i18n="app_subtitle">Makine Öğrenmesi Tabanlı İkinci El Araç Fiyat Tahmini</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a href="/docs" target="_blank" rel="noopener" class="btn-ghost">Swagger API ↗</a>
+        <button id="langToggle" type="button" class="btn-lang" aria-label="Switch language">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-grid">
+    <!-- Left Column: Valuation Form -->
+    <section class="card form-card">
+      <div class="card-header">
+        <h2 data-i18n="form_heading">Araç Özellikleri</h2>
+        <span id="datasetBadge" class="pill">—</span>
+      </div>
+
+      <div class="presets-bar">
+        <span class="presets-label" data-i18n="presets_label">Hızlı Örnekler:</span>
+        <div id="presetButtons" class="preset-chips"></div>
+      </div>
+
+      <form id="predictForm" autocomplete="off">
+        <div class="field-grid">
+          <div class="field">
+            <label for="brandSelect" data-i18n="lbl_brand">Marka</label>
+            <select id="brandSelect" required></select>
+          </div>
+
+          <div class="field">
+            <label for="modelInput" data-i18n="lbl_model">Model</label>
+            <input id="modelInput" list="modelList" type="text" required placeholder="Örn: Q3 45 S line" />
+            <datalist id="modelList"></datalist>
+          </div>
+
+          <div class="field">
+            <label for="yearInput" data-i18n="lbl_year">Model Yılı</label>
+            <input id="yearInput" type="number" min="1974" max="2026" value="2021" required />
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="milageInput" data-i18n="lbl_mileage">Kilometre / Mil</label>
+              <div class="unit-toggle" role="group">
+                <button type="button" class="unit-btn active" data-unit="mi">mi</button>
+                <button type="button" class="unit-btn" data-unit="km">km</button>
+              </div>
+            </div>
+            <input id="milageInput" type="number" min="0" max="1600000" step="100" value="25000" required />
+          </div>
+
+          <div class="field">
+            <label for="fuelSelect" data-i18n="lbl_fuel">Yakıt Tipi</label>
+            <select id="fuelSelect"></select>
+          </div>
+
+          <div class="field">
+            <label for="txSelect" data-i18n="lbl_tx">Şanzıman</label>
+            <select id="txSelect"></select>
+          </div>
+
+          <div class="field">
+            <label for="hpInput" data-i18n="lbl_hp">Motor Gücü (HP)</label>
+            <input id="hpInput" type="number" min="40" max="1800" step="1" value="228" />
+          </div>
+
+          <div class="field">
+            <label for="engineSizeInput" data-i18n="lbl_engine_size">Motor Hacmi (L)</label>
+            <input id="engineSizeInput" type="number" min="0" max="10" step="0.1" value="2.0" />
+          </div>
+
+          <div class="field">
+            <label for="cylindersInput" data-i18n="lbl_cylinders">Silindir Sayısı</label>
+            <input id="cylindersInput" type="number" min="0" max="16" step="1" value="4" />
+          </div>
+
+          <div class="field">
+            <label for="colorSelect" data-i18n="lbl_color">Dış Renk</label>
+            <select id="colorSelect"></select>
+          </div>
+
+          <div class="field">
+            <label for="accidentSelect" data-i18n="lbl_accident">Hasar / Kaza Kaydı</label>
+            <select id="accidentSelect">
+              <option value="None" data-i18n="acc_none">Kaza Kaydı Yok</option>
+              <option value="Reported" data-i18n="acc_reported">En Az 1 Kaza / Hasar Kayıtlı</option>
+              <option value="Unknown" data-i18n="acc_unknown">Bilinmiyor</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="titleSelect" data-i18n="lbl_title">Temiz Ruhsat (Clean Title)</label>
+            <select id="titleSelect">
+              <option value="Yes" data-i18n="title_yes">Evet (Clean Title)</option>
+              <option value="Unknown" data-i18n="title_unknown">Belirtilmemiş</option>
+              <option value="No" data-i18n="title_no">Hayır</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input id="turboCheck" type="checkbox" checked />
+          <span data-i18n="lbl_turbo">Turbo / Supercharger Beslemeli Motor</span>
+        </label>
+
+        <button id="submitBtn" type="submit" class="btn-primary" data-i18n="btn_predict">
+          Fiyatı Tahmin Et
+        </button>
+      </form>
+    </section>
+
+    <!-- Right Column: Prediction Result & Model Analytics -->
+    <div class="right-stack">
+      <section class="card result-card">
+        <div class="card-header">
+          <h2 data-i18n="result_heading">Tahmini Piyasa Değeri</h2>
+          <span id="activeModelTag" class="pill pill-accent">XGBoost</span>
+        </div>
+
+        <div id="resultContent" class="result-body">
+          <div class="price-display" id="predictedPrice">$—</div>
+          <div class="range-bar">
+            <span data-i18n="lbl_range">Beklenen Piyasa Aralığı (%80):</span>
+            <strong id="priceRange">$— – $—</strong>
+          </div>
+
+          <div class="insights-grid">
+            <div class="stat-box">
+              <span class="stat-label" data-i18n="stat_age">Araç Yaşı</span>
+              <strong id="statAge">—</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label" data-i18n="stat_annual">Yıllık Ort. Mil</span>
+              <strong id="statMpy">—</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label" data-i18n="stat_usage">Kullanım Yoğunluğu</span>
+              <strong id="statUsage">—</strong>
+            </div>
+          </div>
+        </div>
+        <p id="errorBox" class="error-msg" hidden></p>
+      </section>
+
+      <section class="card analytics-card">
+        <div class="tabs-header">
+          <button type="button" class="tab-btn active" data-tab="tabBenchmarks" data-i18n="tab_models">
+            Model Karşılaştırması
+          </button>
+          <button type="button" class="tab-btn" data-tab="tabImportance" data-i18n="tab_features">
+            Önemli Değişkenler
+          </button>
+        </div>
+
+        <div id="tabBenchmarks" class="tab-panel">
+          <div class="table-wrap">
+            <table class="bench-table">
+              <thead>
+                <tr>
+                  <th data-i18n="th_model">Model</th>
+                  <th>Test R²</th>
+                  <th>CV R²</th>
+                  <th>MAE</th>
+                  <th>RMSE</th>
+                </tr>
+              </thead>
+              <tbody id="benchmarkBody"></tbody>
+            </table>
+          </div>
+          <p class="baseline-note" id="baselineNote"></p>
+        </div>
+
+        <div id="tabImportance" class="tab-panel" hidden>
+          <div id="importanceList" class="importance-bars"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
